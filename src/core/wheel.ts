@@ -109,7 +109,7 @@ export function triggerSkill(s: GameState, b: WheelBall, ang: number): void {
       break;
     }
     case 1: {  // 护盾:10 秒 × 本体值
-      c.shield = 10 * N;
+      c.shield = Math.max(c.shield, 10 * N);   // 与其他护盾来源一致:不缩短已有的更长护盾
       toast(s, '🛡 ' + tm.name + ' 展开护盾 ' + (10 * N) + ' 秒!', tm.ball);
       break;
     }

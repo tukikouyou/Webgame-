@@ -216,7 +216,8 @@ export function drawHUD(ctx: Ctx, s: GameState): void {
     ctx.fillStyle = tm.ball;
     ctx.font = 'bold 24px Verdana, sans-serif';
     if (!c.alive) { ctx.fillText(tm.name + ' 已淘汰', p.x, p.y + 13); continue; }
-    ctx.fillText('HP:' + c.hp + '/' + c.maxHp + (c.lives > 0 ? '  ♥×' + c.lives : ''), p.x, p.y);
+    // 伤害带波次/遗物倍率后是小数,取整显示(向上取整:还活着就不会显示 0)
+    ctx.fillText('HP:' + Math.ceil(c.hp) + '/' + c.maxHp + (c.lives > 0 ? '  ♥×' + c.lives : ''), p.x, p.y);
     ctx.font = 'bold 18px Verdana, sans-serif';
     ctx.fillText('特性:' + TRAITS[c.trait].name + '  ' + fmt(c.ammo) + ' 弹药 · 待发 ' + fmt(c.queue), p.x, p.y + 24);
   }

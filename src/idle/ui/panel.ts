@@ -1,5 +1,5 @@
 /* 下方操作面板:炮台 / 转生 / 纪元 / 传承 / 调试 五个页签,以及卡牌三选一弹窗。
-   面板每 250ms 按状态重绘;按钮用 pointerdown 触发,避免重绘打断点击。 */
+   面板每 250ms 按状态重绘(HTML 没变就不动 DOM);按钮用 pointerdown 触发(仅主键),避免重绘打断点击。 */
 import { T, TUNABLE } from '../config/tuning';
 import type { GameState, UpKind } from '../core/types';
 import { fmt, fmtTime } from '../core/format';
@@ -41,6 +41,14 @@ export function initPanel(app: PanelApp): void {
   let armed = '';
   let armedUntil = 0;
   const isArmed = (act: string) => armed === act && performance.now() < armedUntil;
+
+  // 页签内容统一从这里写入:HTML 与上次相同就不重建 DOM(大多数 250ms 周期内容不变,省掉重排,也不打断悬停/焦点)
+  let lastBody = '';
+  const setBody = (html: string) => {
+    if (html === lastBody) return;
+    lastBody = html;
+    bodyEl.innerHTML = html;
+  };
 
   const btn = (act: string, label: string, enabled = true, cls = '') => {
     const on = isArmed(act);
@@ -109,7 +117,7 @@ export function initPanel(app: PanelApp): void {
     h += '<div class="row">已解锁功能格 <b>' + unlocked + '</b> / ' + maxU + ' '
       + btn('width', '再解锁 1 格 ' + fmt(widthCost(s)) + ' 能量', unlocked < maxU && s.epoch.energy >= widthCost(s)) + '</div>';
     h += '<div class="row">分配(免费调整):倍增 <b class="cMul">' + mul + '</b> ' + btn('mul:-1', '−', mul > 0) + btn('mul:1', '+', mul < unlocked - 1)
-      + ' · 发射 <b class="cFire">' + (unlocked - mul) + '</b>(至少 1 格) · 空槽 ' + (T.slotUnits - unlocked - cardN(s, 'mulSlot') - cardN(s, 'fireSlot')) + '</div>';
+      + ' · 发射 <b class="cFire">' + (unlocked - mul) + '</b>(至少 1 格) · 空槽 ' + Math.max(0, T.slotUnits - unlocked - cardN(s, 'mulSlot') - cardN(s, 'fireSlot')) + '</div>';
     return h;
   }
 
@@ -155,7 +163,7 @@ export function initPanel(app: PanelApp): void {
   function renderBody(): void {
     const s = app.state;
     if (tab === 'debug') { updateDebugStats(); return; }
-    bodyEl.innerHTML = tab === 'cannon' ? cannonTab(s) : tab === 'rebirth' ? rebirthTab(s) : tab === 'epoch' ? epochTab(s) : legacyTab(s);
+    setBody(tab === 'cannon' ? cannonTab(s) : tab === 'rebirth' ? rebirthTab(s) : tab === 'epoch' ? epochTab(s) : legacyTab(s));
   }
 
   function updateDebugStats(): void {
@@ -188,7 +196,7 @@ export function initPanel(app: PanelApp): void {
       if (!isArmed(a)) {
         armed = a;
         armedUntil = performance.now() + 4000;
-        if (tab === 'debug') bodyEl.innerHTML = debugTab();
+        if (tab === 'debug') setBody(debugTab());
         renderBody();
         return;
       }
@@ -218,18 +226,19 @@ export function initPanel(app: PanelApp): void {
     }
     app.save();
     renderTabs();
-    if (tab === 'debug') bodyEl.innerHTML = debugTab();
+    if (tab === 'debug') setBody(debugTab());
     renderBody();
     renderPick();
   }
 
   root.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;   // 只认主键(触屏/笔的接触也是 0);右键、中键不触发购买/转生
     const el = (ev.target as HTMLElement).closest('[data-act],[data-tab],[data-speed],[data-color]') as HTMLElement | null;
     if (!el || (el as HTMLButtonElement).disabled) return;
     if (el.dataset.tab) {
       tab = el.dataset.tab as Tab;
       renderTabs();
-      if (tab === 'debug') bodyEl.innerHTML = debugTab();
+      if (tab === 'debug') setBody(debugTab());
       renderBody();
       return;
     }
@@ -245,6 +254,7 @@ export function initPanel(app: PanelApp): void {
     }
   });
   pickEl.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
     const el = (ev.target as HTMLElement).closest('[data-pick]') as HTMLElement | null;
     if (!el) return;
     pickCard(app.state, el.dataset.pick!);

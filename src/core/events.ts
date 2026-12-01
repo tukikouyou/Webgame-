@@ -1,5 +1,6 @@
 /* 局内事件 / 三选一(roguelike 抉择 + 随机事件)。
-   所有效果立即生效、写入 state,并 toast 播报;纯 core,不碰 DOM。 */
+   所有效果立即生效、写入 state,并 toast 播报;纯 core,不碰 DOM。
+   数值类强化(射速/弹速/伤害)写入 s.runMod(本局修正),不改跨局保留的 s.cfg。 */
 import type { GameState, Cannon } from './types';
 import { toast } from './fx';
 import { setCell } from './grid';
@@ -35,9 +36,9 @@ export function waveChoices(s: GameState, c: Cannon, rng: () => number): Choice[
     { id: 'heal', name: '战地医疗', icon: '💚', desc: '回复 20 点生命',
       apply: (ss, cc) => { cc.hp = Math.min(cc.maxHp, cc.hp + 20); toast(ss, '💚 回复 20 生命', tm.ball); } },
     { id: 'fire', name: '加速火控', icon: '🔥', desc: '射速上限 +15',
-      apply: (ss) => { ss.cfg.fireRateMax[id] += 15; toast(ss, '🔥 射速上限 +15', tm.ball); } },
+      apply: (ss) => { ss.runMod.fireRateAdd[id] += 15; toast(ss, '🔥 射速上限 +15', tm.ball); } },
     { id: 'speed', name: '精准弹道', icon: '🎯', desc: '炮弹速度 +20',
-      apply: (ss) => { ss.cfg.spMin[id] += 20; ss.cfg.spMax[id] += 20; toast(ss, '🎯 炮弹速度 +20', tm.ball); } },
+      apply: (ss) => { ss.runMod.speedAdd[id] += 20; toast(ss, '🎯 炮弹速度 +20', tm.ball); } },
     { id: 'wall', name: '坚壁', icon: '🧱', desc: '己方所有格子生命 +1',
       apply: (ss) => {
         for (let k = 0; k < ss.cells.length; k++) if (ss.cells[k] === id) { ss.cellHp[k]++; ss.dirtyCells.add(k); }
@@ -61,7 +62,7 @@ export function waveChoices(s: GameState, c: Cannon, rng: () => number): Choice[
   );
   if (w >= 4) pool.push(
     { id: 'dmg', name: '磨利钢珠', icon: '⚪', desc: '弹珠伤害 +1(中期强力)',
-      apply: (ss) => { ss.cfg.marbleDmg[id] += 1; toast(ss, '⚪ 弹珠伤害 +1 → ' + ss.cfg.marbleDmg[id], tm.ball); } },
+      apply: (ss) => { ss.runMod.dmgAdd[id] += 1; toast(ss, '⚪ 弹珠伤害 +1 → ' + (ss.cfg.marbleDmg[id] + ss.runMod.dmgAdd[id]), tm.ball); } },
   );
   if (w >= 5) pool.push(
     { id: 'lives', name: '命运护佑', icon: '🔁', desc: '额外生命 +1',
@@ -109,6 +110,7 @@ export function fireEvent(s: GameState, ev: ArenaEvent): void {
       for (let i = 0; i < 8; i++) {
         const a = s.rng.angle();
         s.marbles.push({ x, y, vx: Math.cos(a) * s.rng.range(60, 140), vy: Math.sin(a) * s.rng.range(60, 140), c: owner.idx, hp: 1 });
+        s.counts[owner.idx]++;   // 与 fireMarble 一致:弹珠死亡时会 counts--,生成时不计数会让计数越来越小
       }
       toast(s, '🌧 弹雨! ' + TEAMS[owner.idx].name + ' 的弹珠从天而降', TEAMS[owner.idx].ball);
       break;

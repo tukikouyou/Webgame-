@@ -88,9 +88,6 @@ export function metaStartingHp(u: UseMeta, baseMaxHp: number): number {
 export function metaStartingLives(u: UseMeta): number {
   return u.extraLives;
 }
-export function metaStartingPlinko(u: UseMeta, base: number): number {
-  return base + u.extraPlinko;
-}
 
 /* 开火时:元加成乘到弹珠生命与速度上(marbleDmg 已含基础值) */
 export function metaFireHp(cfgDmg: number, u: UseMeta | null, cannon: Cannon): number {

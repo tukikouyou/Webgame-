@@ -71,11 +71,21 @@ export interface Cfg {
   marbleDmg: number[];
 }
 
+/* ---- 本局修正(每局 resetState 清零) ----
+   局内三选一强化和 AI 波次射速写在这里,不再直接改 Cfg ——
+   Cfg 跨局保留(玩家配置/调试数值),写进去会把上一局的强化带到下一局。 */
+export interface RunMod {
+  fireRateAdd: number[];        // 各队射速上限加值(三选一"加速火控")
+  speedAdd: number[];           // 各队炮弹速度加值(三选一"精准弹道")
+  dmgAdd: number[];             // 各队弹珠伤害加值(三选一"磨利钢珠")
+  aiFireRate: number | null;    // 第 2 波起 AI 的波次射速上限;null = 第 1 波,只用 Cfg
+}
+
 /* ---- 聚合状态 ---- */
 export interface GameState {
   // 战场格子
   cells: Int16Array;
-  cellHp: Int16Array;
+  cellHp: Float32Array;      // 浮点:局外加成会产生小数伤害(如 1.3),整型数组会把残血截断成 0
   dirtyCells: Set<number>;   // 本帧被修改、待渲染重绘的格子下标
   gridDirtyAll: boolean;     // reset 后需整屏重绘
 
@@ -108,13 +118,11 @@ export interface GameState {
   plusVal: number;
   gameOver: boolean;
   winner: Cannon | null;
-  winTimer: number;
   confettiT: number;
 
   // 波次 / 事件(roguelike)
   wave: number;
   waveMaxed: boolean;
-  waveTime: number;
   eventAcc: number;
   eventBanner: { name: string; icon: string; t: number; max: number } | null;   // 触发事件时的背景水印(渲染读)
   bentiBuff: number[];   // 各队"本体充能"剩余秒数(>0 时该队面板球本体值临时 +1)
@@ -122,12 +130,13 @@ export interface GameState {
   // 局外成长(Meta)
   metaLevel: number;
   playerIdx: number;   // 玩家控制的炮台(其余 3 队为 AI)
-  elimResult: 'kill' | 'aiKill' | null;   // 最近一次 AI 淘汰的归因(由 main 消费)
+  elimQueue: ('kill' | 'aiKill')[];   // 待处理的 AI 淘汰归因,按发生顺序排队(由 main 消费)
   use: import('./meta').UseMeta | null;   // 开局派生,运行期只读
 
   // 运行期可变数据
   labels: string[];   // 普通转盘技能标签(+n 会变)
   cfg: Cfg;
+  runMod: RunMod;
   rng: Rng;
 
   // territory() 每帧缓存

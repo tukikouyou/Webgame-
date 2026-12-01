@@ -24,7 +24,7 @@ export function step(s: GameState, h: number): void {
     updateWheel(s, h);
     updateUltimate(s, h);
     updateEvents(s, h);
-    // 胜负与波次推进由 main.orchestrate 统一管理(旧的 checkWin 会误判"只剩玩家=结束",已移除)
+    // 胜负与波次推进由 main.orchestrate 统一管理
   } else if (s.winner) {
     s.confettiT -= h;
     if (s.confettiT <= 0) {

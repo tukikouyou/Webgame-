@@ -1,0 +1,23 @@
+name: CI
+
+# 所有分支的推送和 PR 都做类型检查 + 构建(部署仍只由 deploy.yml 在 main 上触发),
+# 这样 idle-demo 等分支上的类型错误不用等到合并部署时才暴露。
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build          # tsc 类型检查 + vite 打包

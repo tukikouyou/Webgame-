@@ -1,4 +1,4 @@
-/* 共享战斗原语:伤害入口、淘汰、护盾、环卫挡板命中、磁场、胜负判定。 */
+/* 共享战斗原语:伤害入口、淘汰、护盾、环卫挡板命中、磁场。(胜负判定在 main.orchestrate) */
 import type { GameState, Cannon, Guard } from './types';
 import { spark, explosion, toast } from './fx';
 import { newPlinkoBall } from './plinko';
@@ -64,7 +64,7 @@ export function applyMagnet(s: GameState, obj: { x: number; y: number; vx: numbe
   }
 }
 
-/* ---- 伤害 / 淘汰 / 胜负 ---- */
+/* ---- 伤害 / 淘汰 ---- */
 export function applyDamage(s: GameState, c: Cannon, dmg: number, attacker: number | null): void {
   // 输出加成看攻击方、承伤减免看承伤方,都只对玩家生效
   const d = metaInMul(useFor(s, c.idx), metaOutMul(useFor(s, attacker), dmg));
@@ -117,13 +117,4 @@ export function eliminate(s: GameState, c: Cannon): void {
   s.ultraBalls = s.ultraBalls.filter(b => b.c !== id);
   s.shockwaves = s.shockwaves.filter(w => w.c !== id);
   s.counts[id] = 0;
-}
-
-export function checkWin(s: GameState, h: number): void {
-  if (s.gameOver) return;
-  const alive = s.cannons.filter(c => c.alive);
-  if (alive.length <= 1) {
-    s.winTimer += h;
-    if (s.winTimer > 1.0) { s.gameOver = true; s.winner = alive[0] || null; }
-  } else s.winTimer = 0;
 }

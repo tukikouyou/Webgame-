@@ -13,7 +13,7 @@ const cv = document.getElementById('cv') as HTMLCanvasElement;
 const ctx = cv.getContext('2d')!;
 
 const SUBSTEP = 0.016;
-const MAX_SUBSTEPS = 120;      // ×30 倍速时每帧最多模拟约 1.9 秒
+const MAX_SUBSTEPS = 120;      // 每帧子步数上限;超过后不丢时间,而是把步长放大(dt 上限 0.1 秒 × 30 倍速 → 步长最大 0.025)
 
 const app: PanelApp = {
   state: createState(Date.now() >>> 0),
@@ -50,3 +50,6 @@ function frame(now: number): void {
 }
 requestAnimationFrame(frame);
 window.addEventListener('beforeunload', () => app.save());
+// beforeunload 在移动端和部分浏览器(切后台后被回收、bfcache)不可靠,页面隐藏时也存一次
+window.addEventListener('pagehide', () => app.save());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') app.save(); });

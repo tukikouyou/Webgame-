@@ -24,13 +24,23 @@ export function fireMarble(s: GameState, c: Cannon): void {
   const id = c.idx;
   const a = c.aim + s.rng.range(-AIM_SPREAD, AIM_SPREAD);
   const u = useFor(s, id);   // 局外加成只对玩家
-  const sp = metaFireSpeed(s.rng.range(s.cfg.spMin[id], s.cfg.spMax[id]), u);
-  const hp = metaFireHp(s.cfg.marbleDmg[id], u, c);
+  // 配置值 + 本局修正(三选一强化;每局清零,见 types.RunMod)
+  const sp = metaFireSpeed(s.rng.range(s.cfg.spMin[id], s.cfg.spMax[id]) + s.runMod.speedAdd[id], u);
+  const hp = metaFireHp(s.cfg.marbleDmg[id] + s.runMod.dmgAdd[id], u, c);
   s.marbles.push({
     x: c.x + Math.cos(a) * MARBLE_SPAWN_OFF, y: c.y + Math.sin(a) * MARBLE_SPAWN_OFF,
     vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: id, hp,
   });
   s.counts[id]++;
+}
+
+/* 本局生效的射速上限 = 配置值 + 三选一加值;
+   AI 从第 2 波起以波次射速兜底(取较大值,保证逐波只强不弱)。 */
+function fireRateCap(s: GameState, id: number): number {
+  let cap = s.cfg.fireRateMax[id];
+  const ai = s.runMod.aiFireRate;
+  if (ai != null && id !== s.playerIdx) cap = Math.max(cap, ai);
+  return cap + s.runMod.fireRateAdd[id];
 }
 
 function nomadMove(s: GameState, c: Cannon, h: number): void {
@@ -62,7 +72,7 @@ export function updateCannons(s: GameState, h: number): void {
     if (c.trait === 'nomad') c.aim += h * NOMAD_SPIN;
     else c.aim = c.base + Math.sin(s.t * SWING_FREQ + c.phase) * s.cfg.swing[id];
     const uc = useFor(s, id);   // 射速加成只对玩家
-    const rate = Math.min(s.cfg.fireRateMax[id] * (uc ? uc.fireRateMul : 1), FIRE_RATE_BASE + c.queue * FIRE_RATE_QUEUE_FACTOR);
+    const rate = Math.min(fireRateCap(s, id) * (uc ? uc.fireRateMul : 1), FIRE_RATE_BASE + c.queue * FIRE_RATE_QUEUE_FACTOR);
     c.fireAcc += h * rate;
     while (c.fireAcc >= 1 && c.queue > 0) {
       c.fireAcc -= 1;

@@ -124,8 +124,10 @@ function resolvePhaseCollisions(s: GameState): void {
 
   const dead = new Set<Marble>();
   const cellSize = MR * 2.5;
-  const buckets = new Map<string, Marble[]>();
-  const key = (gx: number, gy: number) => gx + ',' + gy;
+  // 整数键(原来每颗弹珠每子步拼一个 "gx,gy" 字符串)。弹珠被夹在战场内,gx/gy ≥ 0 且远小于 4096;
+  // +1 偏移让邻格查询的 -1 也落在非负区间,不会和别的格子撞键。
+  const buckets = new Map<number, Marble[]>();
+  const key = (gx: number, gy: number) => (gx + 1) * 4096 + (gy + 1);
 
   for (const m of s.marbles) {
     const gx = Math.floor((m.x - BX) / cellSize);

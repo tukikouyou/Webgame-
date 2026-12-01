@@ -1,6 +1,6 @@
 /* GameState 的创建与重置。RNG 种子由外部注入(main 传 Date.now(),测试传固定值),
    使 core 保持纯净、且可复现。 */
-import type { GameState, Cfg, Cannon } from './types';
+import type { GameState, Cfg, Cannon, RunMod } from './types';
 import type { TraitKey } from '../config/configTypes';
 import { createRng } from './rng';
 import { initTrait } from './cannons';
@@ -26,10 +26,14 @@ export function createCfg(): Cfg {
   };
 }
 
+export function createRunMod(): RunMod {
+  return { fireRateAdd: [0, 0, 0, 0], speedAdd: [0, 0, 0, 0], dmgAdd: [0, 0, 0, 0], aiFireRate: null };
+}
+
 export function createState(seed: number): GameState {
   const s: GameState = {
     cells: new Int16Array(N * N),
-    cellHp: new Int16Array(N * N),
+    cellHp: new Float32Array(N * N),
     dirtyCells: new Set<number>(),
     gridDirtyAll: true,
     cannons: [], marbles: [], counts: [0, 0, 0, 0],
@@ -37,12 +41,13 @@ export function createState(seed: number): GameState {
     nukeBalls: [], homingBalls: [], ultraBalls: [], shockwaves: [],
     waves: [], particles: [], toasts: [], flashes: [], segFlashes: [], segFlashes2: [],
     t: 0, theta: 0, theta2: 0, pegTheta: 0, plusVal: 1,
-    gameOver: false, winner: null, winTimer: 0, confettiT: 0,
-    wave: 1, waveMaxed: false, waveTime: 0, eventAcc: 0, eventBanner: null,
+    gameOver: false, winner: null, confettiT: 0,
+    wave: 1, waveMaxed: false, eventAcc: 0, eventBanner: null,
     bentiBuff: [0, 0, 0, 0],
-    metaLevel: 1, playerIdx: 0, elimResult: null, use: null,
+    metaLevel: 1, playerIdx: 0, elimQueue: [], use: null,
     labels: [...SKILLS.normal],
     cfg: createCfg(),
+    runMod: createRunMod(),
     rng: createRng(seed),
     territoryCacheT: -1, territoryCache: [0, 0, 0, 0],
   };
@@ -50,17 +55,18 @@ export function createState(seed: number): GameState {
   return s;
 }
 
-// 重置一局(保留 s.cfg —— 玩家选的特性/调试数值)。seed 非空则重新置种。
+// 重置一局(保留 s.cfg —— 玩家选的特性/调试数值;本局修正 s.runMod 清零)。seed 非空则重新置种。
 // meta: 局外存档(金币/等级/遗物),非空时套用局外加成;wave: 波次(roguelike 难度)。
 export function resetState(s: GameState, meta: MetaState | null = null, seed?: number): void {
   if (seed != null) s.rng.seed = seed;
   s.t = 0; s.theta = 0; s.theta2 = 0; s.pegTheta = 0;
   s.plusVal = 1; s.labels = [...SKILLS.normal];
-  s.gameOver = false; s.winner = null; s.winTimer = 0; s.confettiT = 0;
-  s.wave = 1; s.waveMaxed = false; s.waveTime = 0; s.eventAcc = 0;
+  s.gameOver = false; s.winner = null; s.confettiT = 0;
+  s.wave = 1; s.waveMaxed = false; s.eventAcc = 0;
   s.eventBanner = null;
   s.bentiBuff = [0, 0, 0, 0];
-  s.elimResult = null;
+  s.elimQueue = [];
+  s.runMod = createRunMod();
   s.marbles = []; s.plinkoBalls = []; s.wheelBalls = []; s.pierceBalls = [];
   s.bombBalls = []; s.nukeBalls = []; s.homingBalls = []; s.ultraBalls = [];
   s.shockwaves = []; s.waves = []; s.particles = []; s.toasts = [];
@@ -69,7 +75,7 @@ export function resetState(s: GameState, meta: MetaState | null = null, seed?: n
   s.territoryCacheT = -1; s.territoryCache = [0, 0, 0, 0];
 
   s.cells = new Int16Array(N * N).fill(-1);
-  s.cellHp = new Int16Array(N * N).fill(1);
+  s.cellHp = new Float32Array(N * N).fill(1);
 
   // 初始领地:四角四分之一圆
   const R = N * INIT_TERRITORY_R_RATIO;

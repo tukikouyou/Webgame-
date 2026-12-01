@@ -10,24 +10,9 @@ import { initTrait } from './cannons';
 import { waveEnemyHp, waveRateMul, advanceWave, waveClamped } from './meta';
 import type { MetaState } from './meta';
 import {
-  TEAMS, MAX_HP, N, BX, BY, BS, CS,
+  TEAMS, N, BX, BY, BS, CS,
   INIT_TERRITORY_R_RATIO, CANNON_OFFSET_RATIO, PLINKO_INIT_BALLS,
 } from '../config/config';
-
-/** 波次推进:AI 变强 + 金币奖励。调用前需 s.wave++。返回新波次号 */
-export function nextWave(s: GameState, m: MetaState): number {
-  advanceWave(s, m);
-  const w = waveClamped(s);
-  for (const c of s.cannons) {
-    if (c.idx === s.playerIdx) continue;
-    const newMax = Math.round(waveEnemyHp(s) * (c.maxHp / MAX_HP));
-    if (newMax > c.maxHp) { c.maxHp = newMax; c.hp = Math.min(c.maxHp, c.hp + (newMax - c.maxHp)); }
-    s.cfg.fireRateMax[c.idx] = Math.max(100, Math.round(s.cfg.fireRateMax[c.idx] * waveRateMul(s) * 0.25));
-  }
-  const tm = TEAMS[s.playerIdx];
-  toast(s, '🌊 波次 ' + w + (s.waveMaxed ? ' (最终波)' : '') + ' · 敌方 AI 已强化 · 金币 +' + m.coins, tm.ball);
-  return w;
-}
 
 /** 淘汰判定:某队死亡时调用。
     返回 'lose'(玩家被灭)/ 'win'(只剩玩家)/ 'kill'(玩家击杀 AI,推进波次)/ 'aiKill'(AI 互杀,不推进)/ null */
@@ -43,6 +28,9 @@ export function respawnEnemies(s: GameState, m: MetaState): number {
   const w = waveClamped(s);
   const R = N * INIT_TERRITORY_R_RATIO;
   const off = Math.round(N * CANNON_OFFSET_RATIO);
+  // AI 射速随波次(每波从基准重算,不累积)。写入本局修正 runMod 而不是 cfg,避免带到下一局;
+  // 读取处(cannons.fireRateCap)取 max(配置值, 波次值),所以只会比第 1 波更快、不会更慢。
+  s.runMod.aiFireRate = Math.min(1200, Math.round(400 * waveRateMul(s)));
   for (const c of s.cannons) {
     if (c.idx === s.playerIdx) continue;
     const tm = TEAMS[c.idx];
@@ -61,8 +49,6 @@ export function respawnEnemies(s: GameState, m: MetaState): number {
     c.base = Math.atan2(BY + BS / 2 - c.y, BX + BS / 2 - c.x);
     c.aim = c.base;
     initTrait(c);
-    // 射速随波次(每波从基准重算,不累积)
-    s.cfg.fireRateMax[c.idx] = Math.min(1200, Math.round(400 * waveRateMul(s)));
     // 重建角落四分之一圆领地
     const cx = tm.corner[0] * (N - 1), cy = tm.corner[1] * (N - 1);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -81,7 +67,7 @@ export function respawnEnemies(s: GameState, m: MetaState): number {
 export function recordElimination(s: GameState, deadIdx: number, killerIdx: number | null): void {
   const res = onElimination(s, deadIdx, killerIdx);
   if (res === 'kill' || res === 'aiKill') {
-    s.elimResult = res;
+    s.elimQueue.push(res);   // 排队而非覆盖:同一帧的多次淘汰(双杀、击杀后紧接 AI 互杀)都不丢
     if (res === 'aiKill') {
       const t = TEAMS[deadIdx];
       toast(s, '💀 ' + t.name + ' 被 AI 淘汰(不算你的击杀)', '#888');

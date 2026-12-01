@@ -41,9 +41,10 @@ export function drawOver(ctx: Ctx, s: GameState): void {
     ctx.font = 'bold 72px Verdana';
     ctx.fillText('🏆 ' + TEAMS[s.winner.idx].name + ' 获胜!', cx, 430);
   } else {
-    ctx.fillStyle = '#fff';
+    // winner 为空只有一种情况:玩家炮台被摧毁(见 main.orchestrate),这是战败而不是平局
+    ctx.fillStyle = '#ff8080';
     ctx.font = 'bold 72px Verdana';
-    ctx.fillText('平局!', cx, 430);
+    ctx.fillText('☠ 战败!', cx, 430);
   }
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 26px Verdana';

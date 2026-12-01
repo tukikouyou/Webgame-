@@ -141,7 +141,10 @@ export function updateBoss(s: GameState, h: number, spawnEnemy: (x: number, y: n
   }
   // 从每一维开局就开火,发射数随前线所在的区递增;前线进入 boss 区后用 boss 区火力。
   // 第 bossFullFireDim 维起不再递增,整个维度都用 boss 区火力
-  const region = colInfo(Math.min(r.front, r.fieldEnd - 1)).region;
+  // 区号只在 boss 自己的维度内算,并夹到 [1, 普通区数]:刚升维时前线若被推回上一维的 boss 区,
+  // 仍按本维第 1 区的火力(原来直接取前线列的区号,会拿到上一维的 boss 区号,火力从最低档突然跳到接近满档)
+  const dimStart = (b.dim - 1) * colsPerDim();
+  const region = Math.max(1, Math.min(T.regionsPerDim, Math.floor((r.front - dimStart) / T.regionCols) + 1));
   const full = r.front >= start || b.dim >= T.bossFullFireDim;
   const rate = full ? T.bossFire : T.bossFireBase + T.bossFireStep * (region - 1);
   b.fireAcc += rate * h;
